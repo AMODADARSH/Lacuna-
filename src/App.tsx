@@ -38,6 +38,12 @@ import { GapsView } from './components/GapsView.tsx';
 import { SavedReviewsView } from './components/SavedReviewsView.tsx';
 import { PaperDrawer } from './components/PaperDrawer.tsx';
 import { ProposalModal } from './components/ProposalModal.tsx';
+import { DemoOverlay } from './components/DemoOverlay.tsx';
+import {
+  DEMO_PROPOSAL_BRIEF,
+  DEMO_SCENES,
+  TOTAL_DEMO_SECONDS,
+} from './data/demoStoryboard.ts';
 
 export default function App() {
   const [reviews, setReviews] = useState<ResearchReview[]>(() => loadReviews());
@@ -66,6 +72,16 @@ export default function App() {
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+
+  // Silent 2-minute Auto-Demo Mode state (?demo=1 or footer launcher)
+  const [isDemoMode, setIsDemoMode] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return new URLSearchParams(window.location.search).get('demo') === '1';
+  });
+  const [demoStarted, setDemoStarted] = useState(false);
+  const [demoPlaying, setDemoPlaying] = useState(false);
+  const [demoHideControls, setDemoHideControls] = useState(false);
+  const [demoElapsedSec, setDemoElapsedSec] = useState(0);
 
   useEffect(() => {
     saveReviews(reviews);
@@ -97,8 +113,92 @@ export default function App() {
   };
 
   const activeReview = useMemo(() => {
+    if (isDemoMode) {
+      return {
+        ...SAMPLE_REVIEWS[0],
+        proposalBrief: DEMO_PROPOSAL_BRIEF,
+      };
+    }
     return reviews.find((r) => r.id === activeReviewId) || reviews[0];
-  }, [reviews, activeReviewId]);
+  }, [reviews, activeReviewId, isDemoMode]);
+
+  const demoSceneState = useMemo(() => {
+    let acc = 0;
+    for (let i = 0; i < DEMO_SCENES.length; i++) {
+      const end = acc + DEMO_SCENES[i].durationSec;
+      if (demoElapsedSec < end || i === DEMO_SCENES.length - 1) {
+        return { index: i, scene: DEMO_SCENES[i] };
+      }
+      acc = end;
+    }
+    return { index: 0, scene: DEMO_SCENES[0] };
+  }, [demoElapsedSec]);
+
+  const currentDemoScene = isDemoMode && demoStarted ? demoSceneState.scene : null;
+
+  // Advance silent demo clock smoothly
+  useEffect(() => {
+    if (!isDemoMode || !demoStarted || !demoPlaying) return;
+    const id = window.setInterval(() => {
+      setDemoElapsedSec((prev) => {
+        if (prev + 0.25 >= TOTAL_DEMO_SECONDS) {
+          setDemoPlaying(false);
+          return TOTAL_DEMO_SECONDS;
+        }
+        return prev + 0.25;
+      });
+    }, 250);
+    return () => window.clearInterval(id);
+  }, [isDemoMode, demoStarted, demoPlaying]);
+
+  // Apply active demo scene transitions to views, drawers, modals, and scroll
+  useEffect(() => {
+    if (!currentDemoScene) return;
+    setActiveTab(currentDemoScene.tab);
+    setFocusedMatrixCell(currentDemoScene.focusMatrixCell ?? null);
+    setInspectedPaperId(currentDemoScene.inspectPaperId ?? null);
+    setIsProposalModalOpen(Boolean(currentDemoScene.openProposalModal));
+    if (typeof currentDemoScene.scrollY === 'number') {
+      window.scrollTo({ top: currentDemoScene.scrollY, behavior: 'smooth' });
+    }
+  }, [currentDemoScene]);
+
+  const jumpToDemoScene = (targetIdx: number) => {
+    const clamped = Math.max(0, Math.min(DEMO_SCENES.length - 1, targetIdx));
+    let startSec = 0;
+    for (let i = 0; i < clamped; i++) {
+      startSec += DEMO_SCENES[i].durationSec;
+    }
+    setDemoElapsedSec(startSec);
+  };
+
+  const enterDemoMode = () => {
+    setIsDemoMode(true);
+    setDemoStarted(false);
+    setDemoPlaying(false);
+    setDemoHideControls(false);
+    setDemoElapsedSec(0);
+    setInspectedPaperId(null);
+    setIsProposalModalOpen(false);
+    setActiveTab('corpus');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const exitDemoMode = () => {
+    setIsDemoMode(false);
+    setDemoStarted(false);
+    setDemoPlaying(false);
+    setDemoHideControls(false);
+    setDemoElapsedSec(0);
+    setInspectedPaperId(null);
+    setIsProposalModalOpen(false);
+    setFocusedMatrixCell(null);
+    if (typeof window !== 'undefined' && window.location.search.includes('demo=1')) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('demo');
+      window.history.replaceState({}, '', url.pathname + url.search);
+    }
+  };
 
   const mutateActiveReview = (updater: (rev: ResearchReview) => ResearchReview) => {
     setReviews((prev) =>
@@ -620,6 +720,7 @@ export default function App() {
             onRemovePaper={handleRemovePaper}
             onInspectPaper={(id) => setInspectedPaperId(id)}
             onNotify={showToast}
+            demoScene={currentDemoScene}
           />
         )}
 
@@ -639,6 +740,7 @@ export default function App() {
             onAnalyze={() => void handleAnalyzeCorpus()}
             isAnalyzing={isAnalyzing}
             onNotify={showToast}
+            demoScene={currentDemoScene}
           />
         )}
 
@@ -662,6 +764,7 @@ export default function App() {
             onAnalyze={() => void handleAnalyzeCorpus()}
             isAnalyzing={isAnalyzing}
             onNotify={showToast}
+            demoScene={currentDemoScene}
           />
         )}
 
@@ -690,7 +793,17 @@ export default function App() {
           <span>
             Lacuna · Open academic search via OpenAlex, arXiv, Crossref, and Europe PMC · Saved locally in your browser
           </span>
-          <span>Free-tier literature pattern classification</span>
+          <div className="flex items-center gap-4">
+            <button
+              type="button"
+              onClick={enterDemoMode}
+              className="text-ink-muted hover:text-forest hover:underline transition-colors"
+            >
+              Silent 2-Min Demo
+            </button>
+            <span aria-hidden="true">·</span>
+            <span>Free-tier literature pattern classification</span>
+          </div>
         </div>
       </footer>
 
@@ -717,7 +830,41 @@ export default function App() {
         />
       )}
 
-      {toast && (
+      {isDemoMode && (
+        <DemoOverlay
+          started={demoStarted}
+          isPlaying={demoPlaying}
+          hideControls={demoHideControls}
+          sceneIndex={demoSceneState.index}
+          totalScenes={DEMO_SCENES.length}
+          scene={demoSceneState.scene}
+          elapsedSec={demoElapsedSec}
+          totalSec={TOTAL_DEMO_SECONDS}
+          onStart={() => {
+            setDemoElapsedSec(0);
+            setDemoStarted(true);
+            setDemoPlaying(true);
+          }}
+          onTogglePlay={() => {
+            if (demoElapsedSec >= TOTAL_DEMO_SECONDS) {
+              setDemoElapsedSec(0);
+              setDemoPlaying(true);
+            } else {
+              setDemoPlaying((prev) => !prev);
+            }
+          }}
+          onPrevScene={() => jumpToDemoScene(demoSceneState.index - 1)}
+          onNextScene={() => jumpToDemoScene(demoSceneState.index + 1)}
+          onRestart={() => {
+            setDemoElapsedSec(0);
+            setDemoPlaying(true);
+          }}
+          onToggleHideControls={() => setDemoHideControls((prev) => !prev)}
+          onExit={exitDemoMode}
+        />
+      )}
+
+      {toast && !isDemoMode && (
         <div
           role="status"
           aria-live="polite"
