@@ -23,12 +23,6 @@ import type {
 import { parseBibTeX } from '../utils/bibtex.ts';
 import { readJsonResponse } from '../utils/api.ts';
 import { CompareModal } from './CompareModal.tsx';
-import {
-  DEMO_EXPANDED_ANGLES,
-  DEMO_SEARCH_HITS,
-  DEMO_SEARCH_QUERY,
-  type DemoScene,
-} from '../data/demoStoryboard.ts';
 
 type IngestionMode = 'search' | 'links' | 'pdf' | 'bibtex';
 
@@ -40,7 +34,6 @@ interface CorpusViewProps {
   onRemovePaper: (paperId: string) => void;
   onInspectPaper: (paperId: string) => void;
   onNotify: (message: string) => void;
-  demoScene?: DemoScene | null;
 }
 
 const SOURCE_DISPLAY: Record<Paper['source'], string> = {
@@ -68,7 +61,6 @@ export function CorpusView({
   onRemovePaper,
   onInspectPaper,
   onNotify,
-  demoScene,
 }: CorpusViewProps) {
   const [mode, setMode] = useState<IngestionMode>('search');
 
@@ -146,44 +138,6 @@ export function CorpusView({
     const valid = new Set(papers.map((p) => p.id));
     setCompareIds((prev) => prev.filter((id) => valid.has(id)));
   }, [papers]);
-
-  // Synchronize silent demo choreography when demo mode is active
-  useEffect(() => {
-    if (!demoScene) {
-      setIsCompareOpen(false);
-      return;
-    }
-    if (demoScene.tab !== 'corpus') {
-      setIsCompareOpen(false);
-      return;
-    }
-    if (demoScene.corpusMode) {
-      setMode(demoScene.corpusMode);
-    }
-    if (demoScene.showExpandedAngles) {
-      setQuery(DEMO_SEARCH_QUERY);
-      setExpandedAngles(DEMO_EXPANDED_ANGLES);
-    } else {
-      setExpandedAngles([]);
-    }
-    if (demoScene.showSearchResults) {
-      setSearchResults(DEMO_SEARCH_HITS);
-    } else {
-      setSearchResults([]);
-    }
-    if (demoScene.corpusMode === 'links') {
-      setLinksInput(
-        'https://arxiv.org/abs/2602.04419\n10.1038/s41746-025-01418-2\n10.1016/j.jbi.2025.104612'
-      );
-    }
-    if (demoScene.openCompareModal) {
-      const sampleIds = papers.slice(0, 3).map((p) => p.id);
-      setCompareIds(sampleIds);
-      setIsCompareOpen(sampleIds.length >= 2);
-    } else {
-      setIsCompareOpen(false);
-    }
-  }, [demoScene, papers]);
 
   const existingIdsAndTitles = useMemo(() => {
     const ids = new Set<string>();
@@ -834,8 +788,8 @@ export function CorpusView({
                         sourceStatus.arxiv === 'error' ||
                         sourceStatus.crossref === 'error' ||
                         sourceStatus.europepmc === 'error') && (
-                        <span className="ml-2 text-ochre">
-                          · Some upstream sources timed out; showing available results.
+                        <span className="ml-2 text-ink-subtle">
+                          · Some indexes were temporarily rate-limited; showing available results.
                         </span>
                       )}
                   </div>

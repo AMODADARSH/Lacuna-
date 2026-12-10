@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Bookmark,
   Check,
@@ -14,7 +14,6 @@ import type {
   Paper,
   ProposalBrief,
 } from '../types.ts';
-import type { DemoScene } from '../data/demoStoryboard.ts';
 
 type GapSubView = 'gaps' | 'limitations' | 'tensions';
 
@@ -34,7 +33,6 @@ interface GapsViewProps {
   onAnalyze: () => void;
   isAnalyzing: boolean;
   onNotify: (message: string) => void;
-  demoScene?: DemoScene | null;
 }
 
 const GAP_TYPES: Array<'All' | GapType> = [
@@ -61,18 +59,11 @@ export function GapsView({
   onAnalyze,
   isAnalyzing,
   onNotify,
-  demoScene,
 }: GapsViewProps) {
   const [subView, setSubView] = useState<GapSubView>('gaps');
   const [selectedType, setSelectedType] = useState<'All' | GapType>('All');
   const [shortlistOnly, setShortlistOnly] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (demoScene?.gapsSubView) {
-      setSubView(demoScene.gapsSubView);
-    }
-  }, [demoScene]);
 
   const paperIndexMap = useMemo(() => {
     const map = new Map<string, { paper: Paper; refIndex: number }>();

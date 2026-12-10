@@ -16,7 +16,6 @@ import type {
   PaperSearchResponse,
 } from '../types.ts';
 import { readJsonResponse } from '../utils/api.ts';
-import { DEMO_SEARCH_HITS, type DemoScene } from '../data/demoStoryboard.ts';
 
 type MatrixFilter = 'all' | 'gaps' | 'populated';
 
@@ -32,7 +31,6 @@ interface MatrixViewProps {
   onAnalyze: () => void;
   isAnalyzing: boolean;
   onNotify: (message: string) => void;
-  demoScene?: DemoScene | null;
 }
 
 export function MatrixView({
@@ -47,7 +45,6 @@ export function MatrixView({
   onAnalyze,
   isAnalyzing,
   onNotify,
-  demoScene,
 }: MatrixViewProps) {
   const [filter, setFilter] = useState<MatrixFilter>('all');
 
@@ -123,14 +120,9 @@ export function MatrixView({
 
   // Reset inline verification results when switching selected cell
   useEffect(() => {
-    if (demoScene?.showInlineVerification) {
-      setVerificationHits(DEMO_SEARCH_HITS.slice(0, 2));
-      setVerificationError(null);
-      return;
-    }
     setVerificationHits(null);
     setVerificationError(null);
-  }, [activeCellKey, demoScene]);
+  }, [activeCellKey]);
 
   const handleInlineVerifyCell = async (cell: MatrixCell) => {
     const key = `${cell.method}|||${cell.domain}`;

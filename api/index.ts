@@ -634,9 +634,29 @@ async function resolveSingleReference(rawInput: string): Promise<Paper | null> {
   }
 
   if (!/^https?:\/\//i.test(input) && input.length >= 12) {
-    const hits = await searchOpenAlex(input, null, 1);
-    if (hits[0]) {
-      return { ...hits[0], source: 'link' };
+    try {
+      const hits = await searchOpenAlex(input, null, 1);
+      if (hits[0]) {
+        return { ...hits[0], source: 'link' };
+      }
+    } catch {
+      // Fall back to Crossref and arXiv if OpenAlex is rate-limited
+    }
+    try {
+      const crHits = await searchCrossref(input, null, 1);
+      if (crHits[0]) {
+        return { ...crHits[0], source: 'link' };
+      }
+    } catch {
+      // Fall back to arXiv below
+    }
+    try {
+      const axHits = await searchArxiv(input, null, 1);
+      if (axHits[0]) {
+        return { ...axHits[0], source: 'link' };
+      }
+    } catch {
+      // Unable to resolve title
     }
   }
 
