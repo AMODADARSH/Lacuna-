@@ -1,0 +1,6 @@
+{
+  "name": "Lacuna",
+  "description": "Free AI-powered academic research gap finder that gathers papers from OpenAlex, arXiv, Crossref, PDFs, and BibTeX, classifies methods and domains into a coverage heatmap, and surfaces citation-backed research gaps.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
